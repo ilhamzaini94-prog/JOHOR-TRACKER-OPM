@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Johor OPM" />
+  <title>Johor DMA & OPM PM Cycle & Route Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    header {
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      max-width: 1500px;
+      margin: 0 auto;
+    }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; color: #fff; }
+    .brand p { font-size: 0.78rem; color: var(--muted); }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { background: var(--surface-2); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); border-color: var(--success); color: #052e16; }
+    .btn-warning { background: var(--warning); border-color: var(--warning); color: #1f1600; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-sm { padding: 4px 9px; font-size: 0.74rem; border-radius: 6px; }
+    .container { max-width: 1500px; margin: 0 auto; padding: 16px 20px 60px; }
+    .team-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .team-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill:hover { color: var(--text); border-color: #64748b; }
+    .pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .team-select-mobile { display: none; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 15px;
+    }
+    .kpi-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 1.55rem; font-weight: 800; margin-top: 4px; color: #fff; }
+    .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .progress-bar { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: var(--success); transition: width 0.25s; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 9px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .tab-btn:hover { background: transparent; color: var(--text); }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .filters {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    input, select, textarea {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td {
+      padding: 9px 11px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th { background: #162032; color: #cbd5e1; font-weight: 600; position: sticky; top: 0; z-index: 2; }
+    tr:hover td { background: rgba(255,255,255,0.025); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 0.7rem; font-weight: 700; }
+    .b-cp { background: rgba(59,130,246,0.18); color: #60a5fa; }
+    .b-hp { background: rgba(139,92,246,0.18); color: #a78bfa; }
+    .b-dp { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .b-pending { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+    .b-done { background: rgba(16,185,129,0.2); color: #34d399; }
+    .b-cm { background: rgba(59,130,246,0.2); color: #60a5fa; }
+    .b-unres { background: rgba(239,68,68,0.2); color: #f87171; }
+    .b-nogps { background: rgba(245,158,11,0.15); color: #fbbf24; }
+    .route-grid { display: grid; grid-template-columns: 1fr 370px; gap: 14px; }
+    #routeMap { height: 540px; border-radius: var(--radius); border: 1px solid var(--border); background: #0b1120; z-index: 1; }
+    .route-sidebar {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 540px;
+    }
+    .stop-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 4px; }
+    .stop-item {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.78rem;
+    }
+    .stop-num {
+      width: 22px; height: 22px; border-radius: 50%; background: var(--warning); color: #1f1600;
+      display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.72rem; flex-shrink: 0;
+    }
+    .map-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.75rem; color: var(--muted); margin-top: 8px; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.68);
+      display: none; align-items: center; justify-content: center; z-index: 2000; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      width: 100%; max-width: 500px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .modal h3 { font-size: 1.05rem; margin-bottom: 14px; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .pagination { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; font-size: 0.78rem; color: var(--muted); }
+    .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #10b981; color: #052e16;
+      font-weight: 700; font-size: 0.82rem; padding: 10px 16px; border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4); display: none; z-index: 3000;
+    }
+    @media (max-width: 960px) { .route-grid { grid-template-columns: 1fr; } #routeMap { height: 380px; } }
+    @media (max-width: 720px) { .team-pills { display: none; } .team-select-mobile { display: block; width: 100%; } .form-row { grid-template-columns: 1fr; } }
+
+    /* Mobile App Shell & Responsive Card Mode */
+    .mobile-bottom-nav {
+      display: none;
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: #0b1120;
+      border-top: 1px solid var(--border);
+      z-index: 1500;
+      padding: 6px 4px env(safe-area-inset-bottom, 6px);
+      justify-content: space-around;
+      align-items: center;
+    }
+    .mobile-bottom-nav button {
+      flex: 1;
+      flex-direction: column;
+      gap: 2px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.66rem;
+      padding: 5px 2px;
+      border-radius: 8px;
+    }
+    .mobile-bottom-nav button.active {
+      color: var(--primary);
+      background: rgba(59,130,246,0.14);
+    }
+    .fab-log {
+      display: none;
+      position: fixed;
+      right: 16px;
+      bottom: 72px;
+      width: 54px; height: 54px;
+      border-radius: 50%;
+      background: var(--success);
+      color: #052e16;
+      border: none;
+      font-size: 1.5rem;
+      font-weight: 800;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      z-index: 1600;
+    }
+    .mobile-cards { display: none; flex-direction: column; gap: 10px; }
+    .site-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .site-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .site-card-meta { font-size: 0.76rem; color: var(--muted); }
+    .site-card-cycles { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.74rem; }
+    .site-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    @media (max-width: 780px) {
+      header { position: static; }
+      .header-actions .btn, .header-actions button { padding: 6px 10px; font-size: 0.76rem; }
+      .tabs { display: none; }
+      .mobile-bottom-nav { display: flex; }
+      .fab-log { display: inline-flex; }
+      .container { padding: 12px 12px 124px; }
+      .table-wrap { display: none; }
+      .mobile-cards { display: flex; }
+      #routeMap { height: 320px; }
+      .route-sidebar { max-height: none; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="header-top">
+    <div class="brand">
+      <h1>Johor DMA &amp; OPM PM Cycle &amp; Route Tracker</h1>
+      <p>6-Month Biannual PM Tracking (Cycle 1: Jan–Jun | Cycle 2: Jul–Dec) &bull; CM Counts as PM &bull; Re-upload OPM DATA.xlsx per session (logs auto-saved)</p>
+    </div>
+    <div class="header-actions">
+      <label class="btn btn-primary" for="excelUpload">
+        Upload OPM DATA.xlsx
+        <input type="file" id="excelUpload" accept=".xlsx,.xls,.csv" style="display:none" />
+      </label>
+      <button class="btn-success" onclick="openLogModal()">+ Log Daily Job</button>
+      <button onclick="exportTeamExcel()">Export Excel</button>
+      <button onclick="exportJSON()">Backup JSON</button>
+      <label class="btn" for="jsonImport">
+        Merge JSON
+        <input type="file" id="jsonImport" accept=".json" style="display:none" />
+      </label>
+    </div>
+  </div>
+</header>
+<div class="container">
+  <div class="team-bar">
+    <div class="team-pills" id="teamPills"></div>
+    <select class="team-select-mobile" id="teamSelectMobile" onchange="setTeam(this.value)"></select>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <label style="font-size:0.75rem; color:var(--muted);">Active Cycle:</label>
+      <select id="cycleView" onchange="renderAll()">
+        <option value="C1">Cycle 1 (Jan–Jun)</option>
+        <option value="C2">Cycle 2 (Jul–Dec)</option>
+      </select>
+    </div>
+  </div>
+  <div class="kpi-grid" id="kpiGrid"></div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="sites" onclick="switchTab('sites')">Site List &amp; Routes</button>
+    <button class="tab-btn" data-tab="planner" onclick="switchTab('planner')">Route Planner</button>
+    <button class="tab-btn" data-tab="logs" onclick="switchTab('logs')">Daily Log History</button>
+    <button class="tab-btn" data-tab="unresolved" onclick="switchTab('unresolved')">Unresolved Sites</button>
+    <button class="tab-btn" data-tab="summary" onclick="switchTab('summary')">Team Summary</button>
+  </div>
+  <div id="tab-sites" class="tab-panel active">
+    <div id="gpsAlertBanner" style="display:none; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.45); color:#fde68a; border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:0.82rem; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+      <span id="gpsAlertText"></span>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-sm btn-warning" onclick="showMissingGpsOnly()">Show Missing GPS Only</button>
+        <button class="btn-sm" onclick="clearSiteFilters()">Show All</button>
+      </div>
+    </div>
+    <div class="filters">
+      <input type="text" id="searchInput" placeholder="Search Site Code or Zone Name..." oninput="resetPageAndRender()" style="min-width:220px;" />
+      <select id="districtFilter" onchange="resetPageAndRender()"><option value="ALL">All Districts</option></select>
+      <select id="categoryFilter" onchange="resetPageAndRender()">
+        <option value="ALL">All Categories</option>
+        <option value="CP">CP</option>
+        <option value="HP">HP</option>
+        <option value="DP">DP</option>
+      </select>
+      <select id="statusFilter" onchange="resetPageAndRender()">
+        <option value="ALL">All Statuses</option>
+        <option value="Pending">Pending</option>
+        <option value="Done (PM)">Done (PM)</option>
+        <option value="Done (CM)">Done (CM)</option>
+        <option value="Done (Commissioning)">Done (Commissioning)</option>
+        <option value="Unresolved">Unresolved</option>
+      </select>
+      <select id="gpsFilter" onchange="resetPageAndRender()">
+        <option value="ALL">All GPS</option>
+        <option value="HAS_GPS">Has GPS</option>
+        <option value="NO_GPS">No GPS</option>
+      </select>
+      <button class="btn-sm" onclick="clearSiteFilters()">Reset</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Site Code</th><th>Category</th><th>Zone Name</th><th>District</th><th>Team</th>
+            <th>GPS / Nav</th><th>Cycle 1</th><th>Cycle 2</th><th>Latest Remarks</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="sitesTbody"></tbody>
+      </table>
+      <div class="pagination">
+        <span id="pageInfo">0 sites</span>
+        <div style="display:flex; gap:6px;">
+          <button class="btn-sm" onclick="changePage(-1)">Prev</button>
+          <button class="btn-sm" onclick="changePage(1)">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+    <div class="mobile-cards" id="sitesMobileCards"></div>
+    <div class="mobile-cards" style="margin-top:10px;">
+      <div class="pagination" style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);">
+        <span id="pageInfoMobile">0 sites</span>
+        <div style="display:flex; gap:6px;">
+          <button class="btn-sm" onclick="changePage(-1)">Prev</button>
+          <button class="btn-sm" onclick="changePage(1)">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="tab-planner" class="tab-panel">
+    <div class="filters">
+      <input type="text" id="mapSearchInput" placeholder="Search Site Code or Zone..." oninput="renderRouteMap()" style="min-width:190px;" />
+      <select id="mapDistrictFilter" onchange="renderRouteMap()"><option value="ALL">All Districts</option></select>
+      <select id="mapCategoryFilter" onchange="renderRouteMap()">
+        <option value="ALL">All Categories</option>
+        <option value="CP">CP</option>
+        <option value="HP">HP</option>
+        <option value="DP">DP</option>
+      </select>
+      <select id="mapStatusFilter" onchange="renderRouteMap()">
+        <option value="Pending">Pending Only</option>
+        <option value="ALL">All Statuses</option>
+        <option value="Unresolved">Unresolved Only</option>
+      </select>
+      <button class="btn-sm btn-primary" onclick="autoPickNearest(5)">Auto-Pick 5 Nearest Pending</button>
+      <button class="btn-sm" onclick="fitMapBounds()">Fit Map</button>
+    </div>
+    <div class="route-grid">
+      <div>
+        <div id="routeMap"></div>
+        <div class="map-legend">
+          <span><span class="dot" style="background:#3b82f6"></span>Pending</span>
+          <span><span class="dot" style="background:#10b981"></span>Done (PM/CM)</span>
+          <span><span class="dot" style="background:#ef4444"></span>Unresolved</span>
+          <span><span class="dot" style="background:#f59e0b"></span>Selected Route Stop</span>
+        </div>
+      </div>
+      <div class="route-sidebar">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <h3 style="font-size:0.95rem;">Daily Route Stops (<span id="stopCount">0</span>/10)</h3>
+            <p style="font-size:0.74rem; color:var(--muted);">Est. straight-line distance: <strong id="routeDist">0.0 km</strong></p>
+          </div>
+          <button class="btn-sm btn-danger" onclick="clearRouteStops()">Clear</button>
+        </div>
+        <div class="stop-list" id="stopList"></div>
+        <div style="display:flex; flex-direction:column; gap:7px;">
+          <button class="btn-warning" onclick="optimizeRouteOrder()">Optimize Route Order</button>
+          <button class="btn-success" onclick="openGoogleMapsRoute()">Open Multi-Stop in Google Maps</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="tab-logs" class="tab-panel">
+    <div class="filters">
+      <label style="font-size:0.78rem; color:var(--muted);">Month:</label>
+      <input type="month" id="logMonthFilter" onchange="document.getElementById('logDateFilter').value=''; renderLogs();" />
+      <label style="font-size:0.78rem; color:var(--muted);">Date:</label>
+      <input type="date" id="logDateFilter" onchange="document.getElementById('logMonthFilter').value=''; renderLogs();" />
+      <select id="logJobFilter" onchange="renderLogs()">
+        <option value="ALL">All Job Types</option>
+        <option value="PM">PM</option>
+        <option value="CM">CM (Counts as PM)</option>
+        <option value="Commissioning">Commissioning</option>
+        <option value="Unresolved">Unresolved</option>
+      </select>
+      <button class="btn-sm" onclick="document.getElementById('logMonthFilter').value=''; document.getElementById('logDateFilter').value=''; document.getElementById('logJobFilter').value='ALL'; renderLogs();">Reset</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Cycle</th><th>Team</th><th>Site Code</th><th>Job Type</th><th>Issue / Finding</th><th>Technician</th><th>Remarks</th><th>Action</th></tr>
+        </thead>
+        <tbody id="logsTbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div id="tab-unresolved" class="tab-panel">
+    <div class="filters">
+      <select id="unresIssueFilter" onchange="renderAll()">
+        <option value="ALL">All Unresolved Types</option>
+        <option value="Faulty Logger">Faulty Logger</option>
+        <option value="Faulty EM Meter">Faulty EM Meter</option>
+        <option value="No Data / Telemetry">No Data / Telemetry</option>
+        <option value="Battery Weak / Dead">Battery Weak / Dead</option>
+        <option value="Clogged Tapping">Clogged Tapping</option>
+        <option value="No Pole / Bracket">No Pole / Bracket</option>
+        <option value="SIM / Signal Issue">SIM / Signal Issue</option>
+        <option value="Site Not Found / Demolished">Site Not Found / Demolished</option>
+        <option value="Barred Access / Locked">Barred Access / Locked</option>
+        <option value="Flooded / Submerged">Flooded / Submerged</option>
+        <option value="Pipe Leak / Low Pressure">Pipe Leak / Low Pressure</option>
+        <option value="Other">Other</option>
+      </select>
+      <button class="btn-sm" onclick="document.getElementById('unresIssueFilter').value='ALL'; renderAll();">Reset</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Site Code</th><th>Category</th><th>Zone Name</th><th>District</th><th>Team</th><th>Cycle</th><th>Issue Type</th><th>Unresolved Remarks</th><th>Action</th></tr>
+        </thead>
+        <tbody id="unresolvedTbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div id="tab-summary" class="tab-panel">
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="table-wrap">
+        <div style="padding:10px 14px; background:#162032; border-bottom:1px solid var(--border); font-weight:700; font-size:0.88rem; color:#34d399;">
+          Cycle 1 (Jan–Jun) Progress by Team &amp; Category (CP / HP / DP)
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Team</th>
+              <th>CP Done / Total (%)</th>
+              <th>CP Pending</th>
+              <th>HP Done / Total (%)</th>
+              <th>HP Pending</th>
+              <th>DP Done / Total (%)</th>
+              <th>DP Pending</th>
+              <th>C1 Total Done (%)</th>
+              <th>C1 Unresolved</th>
+            </tr>
+          </thead>
+          <tbody id="summaryC1Tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap">
+        <div style="padding:10px 14px; background:#162032; border-bottom:1px solid var(--border); font-weight:700; font-size:0.88rem; color:#60a5fa;">
+          Cycle 2 (Jul–Dec) Progress by Team &amp; Category (CP / HP / DP)
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Team</th>
+              <th>CP Done / Total (%)</th>
+              <th>CP Pending</th>
+              <th>HP Done / Total (%)</th>
+              <th>HP Pending</th>
+              <th>DP Done / Total (%)</th>
+              <th>DP Pending</th>
+              <th>C2 Total Done (%)</th>
+              <th>C2 Unresolved</th>
+            </tr>
+          </thead>
+          <tbody id="summaryC2Tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="logModal">
+  <div class="modal">
+    <h3 id="modalTitle">Log Daily Field Job</h3>
+    <input type="hidden" id="editLogId" />
+    <div class="form-row">
+      <div class="form-group">
+        <label>Site Code *</label>
+        <input type="text" id="logSiteCode" list="siteCodeSuggestions" placeholder="e.g. CPBE01" required />
+        <datalist id="siteCodeSuggestions"></datalist>
+      </div>
+      <div class="form-group">
+        <label>Visit Date *</label>
+        <input type="date" id="logDate" required />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Job Type *</label>
+        <select id="logJobType">
+          <option value="PM">PM (Preventative Maintenance)</option>
+          <option value="CM">CM (Corrective - Counts as PM)</option>
+          <option value="Commissioning">Commissioning</option>
+          <option value="Unresolved">Unresolved (Could not complete)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Technician / Name</label>
+        <input type="text" id="logTech" placeholder="Optional" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Issue / Finding Type</label>
+      <select id="logIssueType">
+        <option value="">-- Select Issue / Finding (Optional) --</option>
+        <option value="No Issue / Normal">No Issue / Normal</option>
+        <option value="Faulty Logger">Faulty Logger</option>
+        <option value="Faulty EM Meter">Faulty EM Meter</option>
+        <option value="No Data / Telemetry">No Data / Telemetry</option>
+        <option value="Battery Weak / Dead">Battery Weak / Dead</option>
+        <option value="Clogged Tapping">Clogged Tapping</option>
+        <option value="No Pole / Bracket">No Pole / Bracket</option>
+        <option value="SIM / Signal Issue">SIM / Signal Issue</option>
+        <option value="Site Not Found / Demolished">Site Not Found / Demolished</option>
+        <option value="Barred Access / Locked">Barred Access / Locked</option>
+        <option value="Flooded / Submerged">Flooded / Submerged</option>
+        <option value="Pipe Leak / Low Pressure">Pipe Leak / Low Pressure</option>
+        <option value="Other">Other (Specify in remarks)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Remarks / Additional Details</label>
+      <textarea id="logRemarks" rows="3" placeholder="e.g. Replaced logger battery, verified flow, or extra site details"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button onclick="closeLogModal()">Cancel</button>
+      <button class="btn-success" onclick="saveJobLog()">Save Log</button>
+    </div>
+  </div>
+</div>
+<!-- Update GPS Modal -->
+<div class="modal-backdrop" id="gpsModal">
+  <div class="modal">
+    <h3 id="gpsModalTitle">Update Site Coordinate</h3>
+    <input type="hidden" id="gpsSiteCode" />
+    <div class="form-group">
+      <label>Site</label>
+      <div id="gpsSiteInfo" style="font-size:0.84rem; color:#fff; font-weight:600; padding:6px 0;"></div>
+    </div>
+    <div class="form-group">
+      <label>Coordinate (Lat, Lng) *</label>
+      <input type="text" id="gpsCoordInput" placeholder="e.g. 1.492995, 103.774250" />
+      <div style="font-size:0.72rem; color:var(--muted); margin-top:4px;">Paste from Google Maps / Waze, or use your device GPS below.</div>
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:10px;">
+      <button type="button" class="btn-sm btn-primary" onclick="useDeviceGPS()">Use My Current GPS</button>
+      <button type="button" class="btn-sm" onclick="clearGpsInput()">Clear</button>
+    </div>
+    <div class="modal-footer">
+      <button onclick="closeGpsModal()">Cancel</button>
+      <button class="btn-success" onclick="saveGpsCoord()">Save Coordinate</button>
+    </div>
+  </div>
+</div>
+<button class="fab-log" onclick="openLogModal()" title="Log Daily Job">+</button>
+<nav class="mobile-bottom-nav" id="mobileNav">
+  <button class="active" data-tab="sites" onclick="switchTab('sites')"><span>Sites</span></button>
+  <button data-tab="planner" onclick="switchTab('planner')"><span>Route</span></button>
+  <button data-tab="logs" onclick="switchTab('logs')"><span>Logs</span></button>
+  <button data-tab="unresolved" onclick="switchTab('unresolved')"><span>Issues</span></button>
+  <button data-tab="summary" onclick="switchTab('summary')"><span>Summary</span></button>
+</nav>
+<div class="toast" id="toast"></div>
+<script>
+  const KEY_SITES = 'johor_opm_sites_v2';
+  const KEY_LOGS = 'johor_opm_logs_v2';
+  const KEY_GPS = 'johor_opm_gps_overrides_v1';
+  const DEFAULT_SITES = [
+    { siteCode: 'CPBE01', category: 'CP', zoneName: 'Tmn Sentosa', district: 'JB', team: 'RTDMZS1', lat: 1.492995, lng: 103.774250 },
+    { siteCode: 'HPBE01', category: 'HP', zoneName: 'Tmn Sentosa', district: 'JB', team: 'RTDMZS1', lat: 1.491162, lng: 103.776795 },
+    { siteCode: 'CPBE02', category: 'CP', zoneName: 'Saujana, Plentong', district: 'JB', team: 'RTDMZS1', lat: 1.523582, lng: 103.799990 },
+    { siteCode: 'HPBE02', category: 'HP', zoneName: 'Saujana, Plentong', district: 'JB', team: 'RTDMZS1', lat: 1.522536, lng: 103.806102 },
+    { siteCode: 'CPBE03', category: 'CP', zoneName: 'Tmn Pelangi A', district: 'JB', team: 'RTDMZS1', lat: 1.475967, lng: 103.770193 }
+  ];
+  const ALL_TEAMS_ORDER = ['RTDMZS1','RTDMZS2','RTDMZS3','RTDMZS4','RTDMZS5','RTDMZS6','RTDMZS7','RTRES1','RTRES2','RTRES3'];
+  let sites = JSON.parse(localStorage.getItem(KEY_SITES) || 'null') || DEFAULT_SITES;
+  let logs = JSON.parse(localStorage.getItem(KEY_LOGS) || '[]');
+  let gpsOverrides = JSON.parse(localStorage.getItem(KEY_GPS) || '{}');
+  let selectedTeam = 'ALL', currentPage = 1;
+  const PAGE_SIZE = 50;
+  let selectedRouteCodes = [], routeMap = null, markerLayer = null, polylineLayer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 2600);
+  }
+  function applyGpsOverrides() {
+    sites.forEach(s => {
+      if (gpsOverrides[s.siteCode]) {
+        s.lat = gpsOverrides[s.siteCode].lat;
+        s.lng = gpsOverrides[s.siteCode].lng;
+        s.coordStatus = 'OK';
+      }
+    });
+  }
+  function saveState() {
+    try {
+      localStorage.setItem(KEY_LOGS, JSON.stringify(logs));
+      localStorage.setItem(KEY_GPS, JSON.stringify(gpsOverrides));
+    } catch (e) {
+      console.warn('Could not save to localStorage:', e);
+    }
+    try {
+      if (sites.length <= 600) {
+        localStorage.setItem(KEY_SITES, JSON.stringify(sites));
+      } else {
+        localStorage.removeItem(KEY_SITES);
+      }
+    } catch (e) {
+      try { localStorage.removeItem(KEY_SITES); } catch (_) {}
+    }
+  }
+  function getCycleFromDate(dateStr) {
+    if (!dateStr) return 'C1';
+    return parseInt(dateStr.split('-')[1], 10) <= 6 ? 'C1' : 'C2';
+  }
+  function computeSiteStatusMap() {
+    const map = {};
+    sites.forEach(s => map[s.siteCode] = { C1:{status:'Pending',date:'',issueType:'',remarks:''}, C2:{status:'Pending',date:'',issueType:'',remarks:''}, latestRemarks:'' });
+    const sorted = [...logs].sort((a,b) => (a.date||'').localeCompare(b.date||''));
+    sorted.forEach(log => {
+      const entry = map[log.siteCode]; if (!entry) return;
+      const cyc = log.cycle || getCycleFromDate(log.date);
+      const cell = entry[cyc];
+      if (log.remarks) entry.latestRemarks = log.remarks;
+      if (log.jobType === 'Unresolved') {
+        if (cell.status === 'Pending') { cell.status = 'Unresolved'; cell.date = log.date; cell.issueType = log.issueType || ''; cell.remarks = log.remarks || ''; }
+      } else if (cell.status === 'Pending' || cell.status === 'Unresolved') {
+        cell.status = `Done (${log.jobType})`; cell.date = log.date; cell.issueType = log.issueType || ''; cell.remarks = log.remarks || '';
+      }
+    });
+    return map;
+  }
+  function splitCoord(raw) {
+    if (raw === null || raw === undefined || String(raw).trim() === '') return { lat:null, lng:null, coordStatus:'BLANK' };
+    const parts = String(raw).trim().split(/[\s,;]+/).filter(Boolean);
+    if (parts.length >= 2) {
+      const lat = parseFloat(parts[0]), lng = parseFloat(parts[1]);
+      if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+        if (lat === 0 || lng === 0) return { lat:null, lng:null, coordStatus:'ZERO' };
+        return { lat, lng, coordStatus:'OK' };
+      }
+    }
+    return { lat:null, lng:null, coordStatus:'INVALID' };
+  }
+  document.getElementById('excelUpload').addEventListener('change', function(e) {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type:'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval:'' });
+        const parsed = [];
+        rows.forEach(r => {
+          const keys = Object.keys(r);
+          const fv = cands => { for (const c of cands) { const k = keys.find(key => key.trim().toLowerCase() === c); if (k !== undefined) return r[k]; } return ''; };
+          const siteCode = String(fv(['site code','sitecode','site id','site_id'])).trim();
+          if (!siteCode) return;
+          const category = String(fv(['category','cat','site type','type']) || 'CP').trim().toUpperCase();
+          const zoneName = String(fv(['zone name','site name','zone','name'])).trim();
+          const district = String(fv(['district','dist'])).trim().toUpperCase();
+          const team = String(fv(['team','assigned team','pic'])).trim().toUpperCase();
+          let lat = null, lng = null, coordStatus = 'BLANK';
+          const coordRaw = fv(['coordinate','coordinates','coord','gps','latlong']);
+          const c = splitCoord(coordRaw);
+          lat = c.lat; lng = c.lng; coordStatus = c.coordStatus;
+          parsed.push({ siteCode, category, zoneName, district, team, lat, lng, coordStatus });
+        });
+        if (!parsed.length) return alert('No valid Site Code rows found.');
+        sites = parsed; applyGpsOverrides(); saveState(); selectedRouteCodes = []; currentPage = 1;
+        try {
+    const cached = localStorage.getItem(KEY_SITES);
+    if (cached && cached.length > 500000) localStorage.removeItem(KEY_SITES);
+  } catch (_) {}
+  populateFilters(); renderAll();
+        showToast(`Loaded ${sites.length.toLocaleString()} sites from ${file.name}`);
+      } catch (err) { alert('Error reading file: ' + err.message); }
+      e.target.value = '';
+    };
+    reader.readAsArrayBuffer(file);
+  });
+  function populateFilters() {
+    const teamSet = new Set(sites.map(s => s.team).filter(Boolean));
+    const ordered = [...ALL_TEAMS_ORDER.filter(t => teamSet.has(t)), ...[...teamSet].filter(t => !ALL_TEAMS_ORDER.includes(t)).sort()];
+    document.getElementById('teamPills').innerHTML =
+      `<button class="pill ${selectedTeam==='ALL'?'active':''}" onclick="setTeam('ALL')">ALL TEAMS (${sites.length})</button>` +
+      ordered.map(t => `<button class="pill ${selectedTeam===t?'active':''}" onclick="setTeam('${t}')">${t} (${sites.filter(s=>s.team===t).length})</button>`).join('');
+    document.getElementById('teamSelectMobile').innerHTML =
+      `<option value="ALL">ALL TEAMS (${sites.length})</option>` +
+      ordered.map(t => `<option value="${t}" ${selectedTeam===t?'selected':''}>${t}</option>`).join('');
+    const dists = [...new Set(sites.map(s => s.district).filter(Boolean))].sort();
+    ['districtFilter','mapDistrictFilter'].forEach(id => {
+      const el = document.getElementById(id), prev = el.value;
+      el.innerHTML = `<option value="ALL">All Districts</option>` + dists.map(d => `<option value="${d}">${d}</option>`).join('');
+      if (dists.includes(prev)) el.value = prev;
+    });
+    document.getElementById('siteCodeSuggestions').innerHTML = sites
+      .filter(s => selectedTeam === 'ALL' || s.team === selectedTeam).slice(0, 1500)
+      .map(s => `<option value="${s.siteCode}">${s.zoneName} (${s.district})</option>`).join('');
+  }
+  function setTeam(team) { selectedTeam = team; currentPage = 1; selectedRouteCodes = []; try {
+    const cached = localStorage.getItem(KEY_SITES);
+    if (cached && cached.length > 500000) localStorage.removeItem(KEY_SITES);
+  } catch (_) {}
+  populateFilters(); renderAll(); }
+  function getTeamSites() { return selectedTeam === 'ALL' ? sites : sites.filter(s => s.team === selectedTeam); }
+  function renderKPIs(statusMap) {
+    const tSites = getTeamSites(), cyc = document.getElementById('cycleView').value;
+    let done = 0, unres = 0, pending = 0, withGps = 0;
+    tSites.forEach(s => {
+      if (s.lat != null && s.lng != null) withGps++;
+      const st = statusMap[s.siteCode]?.[cyc]?.status || 'Pending';
+      if (st.startsWith('Done')) done++; else if (st === 'Unresolved') unres++; else pending++;
+    });
+    const pct = tSites.length ? ((done / tSites.length) * 100).toFixed(1) : '0.0';
+    document.getElementById('kpiGrid').innerHTML = `
+      <div class="kpi-card"><div class="kpi-label">Total Sites (${selectedTeam})</div><div class="kpi-value">${tSites.length.toLocaleString()}</div><div class="kpi-sub">${withGps.toLocaleString()} with GPS &bull; ${(tSites.length-withGps).toLocaleString()} No GPS</div></div>
+      <div class="kpi-card"><div class="kpi-label">${cyc==='C1'?'Cycle 1':'Cycle 2'} Completed</div><div class="kpi-value" style="color:var(--success)">${done.toLocaleString()}</div><div class="kpi-sub">${pct}% of target</div><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div></div>
+      <div class="kpi-card"><div class="kpi-label">${cyc==='C1'?'Cycle 1':'Cycle 2'} Pending</div><div class="kpi-value" style="color:var(--primary)">${pending.toLocaleString()}</div><div class="kpi-sub">Remaining to attend</div></div>
+      <div class="kpi-card"><div class="kpi-label">Unresolved Issues</div><div class="kpi-value" style="color:var(--danger)">${unres.toLocaleString()}</div><div class="kpi-sub">Needs escalation / revisit</div></div>
+    `;
+    const missingGpsCount = tSites.length - withGps;
+    const banner = document.getElementById('gpsAlertBanner');
+    if (banner) {
+      if (missingGpsCount > 0) {
+        banner.style.display = 'flex';
+        document.getElementById('gpsAlertText').innerHTML = `<strong>&#9888; Action Needed:</strong> <strong>${missingGpsCount.toLocaleString()}</strong> site(s) in <strong>${selectedTeam}</strong> have blank, zero (0,0), or invalid coordinates. Click <strong>+ GPS</strong> on each row to update using Google Maps / Waze or Device GPS.`;
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+  }
+  function showMissingGpsOnly() {
+    document.getElementById('gpsFilter').value = 'NO_GPS';
+    currentPage = 1;
+    renderAll();
+  }
+  function statusBadge(st) {
+    if (st === 'Pending') return `<span class="badge b-pending">Pending</span>`;
+    if (st === 'Unresolved') return `<span class="badge b-unres">Unresolved</span>`;
+    if (st.includes('CM')) return `<span class="badge b-cm">${st}</span>`;
+    return `<span class="badge b-done">${st}</span>`;
+  }
+  function catBadge(cat) { return `<span class="badge ${cat==='CP'?'b-cp':cat==='HP'?'b-hp':'b-dp'}">${cat}</span>`; }
+  function getFilteredSites(statusMap) {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const dist = document.getElementById('districtFilter').value, cat = document.getElementById('categoryFilter').value;
+    const stF = document.getElementById('statusFilter').value, gpsF = document.getElementById('gpsFilter').value;
+    const cyc = document.getElementById('cycleView').value;
+    return getTeamSites().filter(s => {
+      if (q && !s.siteCode.toLowerCase().includes(q) && !(s.zoneName||'').toLowerCase().includes(q)) return false;
+      if (dist !== 'ALL' && s.district !== dist) return false;
+      if (cat !== 'ALL' && s.category !== cat) return false;
+      const st = statusMap[s.siteCode]?.[cyc]?.status || 'Pending';
+      if (stF !== 'ALL' && st !== stF) return false;
+      const hasGps = s.lat != null && s.lng != null;
+      if (gpsF === 'HAS_GPS' && !hasGps) return false;
+      if (gpsF === 'NO_GPS' && hasGps) return false;
+      return true;
+    });
+  }
+  function renderSitesTable(statusMap) {
+    const filtered = getFilteredSites(statusMap);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+    const start = (currentPage - 1) * PAGE_SIZE, slice = filtered.slice(start, start + PAGE_SIZE);
+    const tbody = document.getElementById('sitesTbody');
+    if (!slice.length) { tbody.innerHTML = `<tr><td colspan="10" class="empty-state">No matching sites found.</td></tr>`; }
+    else {
+      tbody.innerHTML = slice.map(s => {
+        const sm = statusMap[s.siteCode] || { C1:{status:'Pending'}, C2:{status:'Pending'}, latestRemarks:'' };
+        const hasGps = s.lat != null && s.lng != null;
+        const navHtml = hasGps
+          ? `<a class="btn btn-sm" target="_blank" href="https://www.google.com/maps?q=${s.lat},${s.lng}">Map</a> <a class="btn btn-sm" target="_blank" href="https://waze.com/ul?ll=${s.lat},${s.lng}&navigate=yes">Waze</a> <button class="btn-sm" onclick="openGpsModal('${s.siteCode}')" title="Edit Coordinate">Edit</button>`
+          : `<span class="badge b-nogps">${s.coordStatus==='ZERO'?'Zero (0,0)':s.coordStatus==='INVALID'?'Invalid GPS':'Blank GPS'}</span> <button class="btn-sm btn-warning" onclick="openGpsModal('${s.siteCode}')">+ GPS</button>`;
+        const inRoute = selectedRouteCodes.includes(s.siteCode);
+        return `<tr>
+          <td><strong>${s.siteCode}</strong></td><td>${catBadge(s.category)}</td><td>${s.zoneName||'-'}</td><td>${s.district||'-'}</td><td>${s.team||'-'}</td>
+          <td>${navHtml}</td>
+          <td>${statusBadge(sm.C1.status)} ${sm.C1.date?`<div style="font-size:0.68rem;color:var(--muted)">${sm.C1.date}</div>`:''}</td>
+          <td>${statusBadge(sm.C2.status)} ${sm.C2.date?`<div style="font-size:0.68rem;color:var(--muted)">${sm.C2.date}</div>`:''}</td>
+          <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;">${sm.latestRemarks||'-'}</td>
+          <td><button class="btn-sm btn-success" onclick="openLogModal('${s.siteCode}')">+ Log</button> ${hasGps?`<button class="btn-sm ${inRoute?'btn-warning':''}" onclick="toggleRouteStop('${s.siteCode}')">${inRoute?'Stop':'+ Route'}</button>`:''}</td>
+        </tr>`;
+      }).join('');
+    }
+    document.getElementById('pageInfo').textContent = `Showing ${filtered.length?start+1:0}–${Math.min(start+PAGE_SIZE,filtered.length)} of ${filtered.length.toLocaleString()} sites (Page ${currentPage}/${totalPages})`;
+    const pageTxt = `Showing ${filtered.length?start+1:0}–${Math.min(start+PAGE_SIZE,filtered.length)} of ${filtered.length.toLocaleString()} (P${currentPage}/${totalPages})`;
+    const pm = document.getElementById('pageInfoMobile'); if (pm) pm.textContent = pageTxt;
+    const cardsEl = document.getElementById('sitesMobileCards');
+    if (cardsEl) {
+      if (!slice.length) {
+        cardsEl.innerHTML = `<div class="empty-state">No matching sites found.</div>`;
+      } else {
+        cardsEl.innerHTML = slice.map(s => {
+          const sm = statusMap[s.siteCode] || { C1:{status:'Pending'}, C2:{status:'Pending'}, latestRemarks:'' };
+          const hasGps = s.lat != null && s.lng != null;
+          const inRoute = selectedRouteCodes.includes(s.siteCode);
+          return `<div class="site-card">
+            <div class="site-card-top">
+              <div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <strong style="font-size:0.95rem;">${s.siteCode}</strong>
+                  ${catBadge(s.category)}
+                  <span class="badge b-pending">${s.district || '-'}</span>
+                  <span class="badge b-pending">${s.team || '-'}</span>
+                </div>
+                <div class="site-card-meta" style="margin-top:3px;">${s.zoneName || '-'}</div>
+              </div>
+              <button class="btn-sm btn-success" onclick="openLogModal('${s.siteCode}')">+ Log</button>
+            </div>
+            <div class="site-card-cycles">
+              <span>C1: ${statusBadge(sm.C1.status)}</span>
+              <span>C2: ${statusBadge(sm.C2.status)}</span>
+            </div>
+            ${sm.latestRemarks ? `<div class="site-card-meta">Remarks: ${sm.latestRemarks}</div>` : ''}
+            <div class="site-card-actions">
+              ${hasGps
+                ? `<a class="btn btn-sm" target="_blank" href="https://www.google.com/maps?q=${s.lat},${s.lng}">Map</a>
+                   <a class="btn btn-sm" target="_blank" href="https://waze.com/ul?ll=${s.lat},${s.lng}&navigate=yes">Waze</a>
+                   <button class="btn-sm" onclick="openGpsModal('${s.siteCode}')">Edit GPS</button>
+                   <button class="btn-sm ${inRoute?'btn-warning':''}" onclick="toggleRouteStop('${s.siteCode}')">${inRoute?'In Route':'+ Route'}</button>`
+                : `<span class="badge b-nogps">${s.coordStatus==='ZERO'?'Zero (0,0)':s.coordStatus==='INVALID'?'Invalid GPS':'Blank GPS'}</span>
+                   <button class="btn-sm btn-warning" onclick="openGpsModal('${s.siteCode}')">+ GPS</button>`
+              }
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+  }
+  function resetPageAndRender() { currentPage = 1; renderAll(); }
+  function changePage(d) { currentPage = Math.max(1, currentPage + d); renderAll(); }
+  function clearSiteFilters() {
+    ['searchInput'].forEach(id=>document.getElementById(id).value='');
+    ['districtFilter','categoryFilter','statusFilter','gpsFilter'].forEach(id=>document.getElementById(id).value='ALL');
+    resetPageAndRender();
+  }
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); document.querySelectorAll('#mobileNav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id===`tab-${tab}`));
+    if (tab==='planner') setTimeout(()=>{ initMap(); renderRouteMap(); routeMap.invalidateSize(); }, 80);
+  }
+  let tileErrorCount = 0;
+  let canvasFallbackActive = false;
+
+  function showCanvasFallback(reasonText) {
+    canvasFallbackActive = true;
+    const mapDiv = document.getElementById('routeMap');
+    if (routeMap) { try { routeMap.remove(); } catch (_) {} routeMap = null; }
+    mapDiv.innerHTML = `
+      <div style="position:relative; width:100%; height:100%; display:flex; flex-direction:column; background:#0b1120;">
+        <div style="padding:8px 12px; background:rgba(245,158,11,0.14); border-bottom:1px solid var(--border); color:#fde68a; font-size:0.78rem; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+          <span>${reasonText}</span>
+          <button class="btn-sm btn-primary" onclick="retryTileMap()">Retry Map Tiles</button>
+        </div>
+        <canvas id="coordCanvas" style="flex:1; width:100%; height:100%; cursor:pointer;"></canvas>
+      </div>
+    `;
+    renderCanvasFallback();
+  }
+
+  function retryTileMap() {
+    tileErrorCount = 0;
+    canvasFallbackActive = false;
+    document.getElementById('routeMap').innerHTML = '';
+    initMap();
+    renderRouteMap();
+  }
+
+  function renderCanvasFallback() {
+    const canvas = document.getElementById('coordCanvas');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(300, Math.floor(rect.width));
+    canvas.height = Math.max(260, Math.floor(rect.height));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0b1120';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const statusMap = computeSiteStatusMap();
+    const cyc = document.getElementById('cycleView').value;
+    const dist = document.getElementById('mapDistrictFilter').value;
+    const cat = document.getElementById('mapCategoryFilter').value;
+    const stF = document.getElementById('mapStatusFilter').value;
+
+    const mq = (document.getElementById('mapSearchInput')?.value || '').trim().toLowerCase();
+    const pts = getTeamSites().filter(s => {
+      if (s.lat == null || s.lng == null) return false;
+      if (mq && !s.siteCode.toLowerCase().includes(mq) && !(s.zoneName||'').toLowerCase().includes(mq)) return false;
+      if (dist !== 'ALL' && s.district !== dist) return false;
+      if (cat !== 'ALL' && s.category !== cat) return false;
+      const st = statusMap[s.siteCode]?.[cyc]?.status || 'Pending';
+      if (stF === 'Pending' && st !== 'Pending' && !selectedRouteCodes.includes(s.siteCode)) return false;
+      if (stF === 'Unresolved' && st !== 'Unresolved' && !selectedRouteCodes.includes(s.siteCode)) return false;
+      return true;
+    });
+
+    if (!pts.length) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '14px sans-serif';
+      ctx.fillText('No GPS-enabled sites for this filter.', 24, 40);
+      return;
+    }
+
+    const lats = pts.map(p => p.lat), lngs = pts.map(p => p.lng);
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    const pad = 36;
+    const toXY = (lat, lng) => {
+      const x = pad + ((lng - minLng) / Math.max(0.0001, maxLng - minLng)) * (canvas.width - pad * 2);
+      const y = canvas.height - pad - ((lat - minLat) / Math.max(0.0001, maxLat - minLat)) * (canvas.height - pad * 2);
+      return { x, y };
+    };
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 6; i++) {
+      const gx = pad + (i / 6) * (canvas.width - pad * 2);
+      ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, canvas.height - pad); ctx.stroke();
+      const gy = pad + (i / 6) * (canvas.height - pad * 2);
+      ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(canvas.width - pad, gy); ctx.stroke();
+    }
+
+    // Selected route lines
+    const stopObjs = selectedRouteCodes.map(c => sites.find(s => s.siteCode === c)).filter(s => s && s.lat != null && s.lng != null);
+    if (stopObjs.length >= 2) {
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      stopObjs.forEach((s, i) => {
+        const p = toXY(s.lat, s.lng);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    const hitTargets = [];
+    pts.forEach(s => {
+      const p = toXY(s.lat, s.lng);
+      const st = statusMap[s.siteCode]?.[cyc]?.status || 'Pending';
+      const idx = selectedRouteCodes.indexOf(s.siteCode);
+      ctx.fillStyle = idx !== -1 ? '#f59e0b' : st.startsWith('Done') ? '#10b981' : st === 'Unresolved' ? '#ef4444' : '#3b82f6';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, idx !== -1 ? 8 : 5, 0, Math.PI * 2);
+      ctx.fill();
+      if (idx !== -1) {
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(idx + 1), p.x, p.y);
+      }
+      hitTargets.push({ code: s.siteCode, x: p.x, y: p.y });
+    });
+
+    canvas.onclick = (ev) => {
+      const r = canvas.getBoundingClientRect();
+      const cx = ev.clientX - r.left, cy = ev.clientY - r.top;
+      let nearest = null, best = 14;
+      hitTargets.forEach(h => {
+        const d = Math.hypot(h.x - cx, h.y - cy);
+        if (d < best) { best = d; nearest = h; }
+      });
+      if (nearest) {
+        toggleRouteStop(nearest.code);
+        showToast(`${selectedRouteCodes.includes(nearest.code) ? 'Added' : 'Removed'} ${nearest.code}`);
+      }
+    };
+  }
+
+  function initMap() {
+    if (canvasFallbackActive) { renderCanvasFallback(); return; }
+    if (routeMap || typeof L === 'undefined') {
+      if (typeof L === 'undefined') showCanvasFallback('Map library offline/blocked — showing 2D GPS Coordinate Plot (tap pins to add/remove stops).');
+      return;
+    }
+    routeMap = L.map('routeMap').setView([1.4927,103.7414],10);
+    const satTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri'
+    });
+    const streetTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      subdomains: 'abcd',
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
+    });
+    const darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      subdomains: 'abcd',
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
+    });
+    const onTileErr = () => {
+      tileErrorCount++;
+      if (tileErrorCount >= 6) {
+        showCanvasFallback('Map tiles blocked/offline on this network — showing 2D GPS Coordinate Plot (tap pins to add/remove stops).');
+      }
+    };
+    satTiles.on('tileerror', onTileErr);
+    streetTiles.on('tileerror', onTileErr);
+    darkTiles.on('tileerror', onTileErr);
+
+    satTiles.addTo(routeMap);
+    L.control.layers({
+      'Satellite (Esri)': satTiles,
+      'Street Map (Carto)': streetTiles,
+      'Dark Map (Carto)': darkTiles
+    }, null, { position: 'topright' }).addTo(routeMap);
+    markerLayer = L.layerGroup().addTo(routeMap); polylineLayer = L.layerGroup().addTo(routeMap);
+  }
+  function haversineKm(lat1,lon1,lat2,lon2) {
+    const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLon=(lon2-lon1)*Math.PI/180;
+    const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+    return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  }
+  function renderRouteMap() {
+    if (canvasFallbackActive) { renderCanvasFallback(); renderRouteSidebar(); return; }
+    if (!routeMap) return;
+    const statusMap = computeSiteStatusMap(), cyc = document.getElementById('cycleView').value;
+    const dist = document.getElementById('mapDistrictFilter').value, cat = document.getElementById('mapCategoryFilter').value, stF = document.getElementById('mapStatusFilter').value;
+    markerLayer.clearLayers(); polylineLayer.clearLayers();
+    const mq = (document.getElementById('mapSearchInput')?.value || '').trim().toLowerCase();
+    getTeamSites().filter(s => {
+      if (s.lat==null||s.lng==null) return false;
+      if (mq && !s.siteCode.toLowerCase().includes(mq) && !(s.zoneName||'').toLowerCase().includes(mq)) return false;
+      if (dist!=='ALL'&&s.district!==dist) return false;
+      if (cat!=='ALL'&&s.category!==cat) return false;
+      const st = statusMap[s.siteCode]?.[cyc]?.status||'Pending';
+      if (stF==='Pending'&&st!=='Pending'&&!selectedRouteCodes.includes(s.siteCode)) return false;
+      if (stF==='Unresolved'&&st!=='Unresolved'&&!selectedRouteCodes.includes(s.siteCode)) return false;
+      return true;
+    }).forEach(s => {
+      const st = statusMap[s.siteCode]?.[cyc]?.status||'Pending', idx = selectedRouteCodes.indexOf(s.siteCode);
+      let color = idx!==-1?'#f59e0b':st.startsWith('Done')?'#10b981':st==='Unresolved'?'#ef4444':'#3b82f6';
+      const m = L.circleMarker([s.lat,s.lng],{radius:idx!==-1?9:6,fillColor:color,color:'#0f172a',weight:1.5,fillOpacity:0.92});
+      m.bindPopup(`<div style="color:#0f172a;font-size:12px;"><strong>${s.siteCode}</strong> (${s.category})<br/>${s.zoneName||''} &bull; ${s.district}<br/>Status: <b>${st}</b><br/><button onclick="toggleRouteStop('${s.siteCode}')" style="margin-top:6px;padding:3px 8px;cursor:pointer;">${idx!==-1?'Remove':'Add to Route'}</button></div>`);
+      m.addTo(markerLayer);
+    });
+    const latlngs = selectedRouteCodes.map(c=>sites.find(s=>s.siteCode===c)).filter(s=>s&&s.lat!=null&&s.lng!=null).map(s=>[s.lat,s.lng]);
+    if (latlngs.length>=2) L.polyline(latlngs,{color:'#f59e0b',weight:3.5,dashArray:'6,6'}).addTo(polylineLayer);
+    renderRouteSidebar();
+  }
+  function fitMapBounds() {
+    if (!routeMap||!markerLayer) return;
+    const layers = markerLayer.getLayers();
+    if (layers.length) routeMap.fitBounds(L.featureGroup(layers).getBounds().pad(0.1));
+  }
+  function toggleRouteStop(code) {
+    const idx = selectedRouteCodes.indexOf(code);
+    if (idx!==-1) selectedRouteCodes.splice(idx,1);
+    else { if (selectedRouteCodes.length>=10) return showToast('Max 10 stops'); selectedRouteCodes.push(code); }
+    renderAll(); if (routeMap) renderRouteMap();
+  }
+  function clearRouteStops() { selectedRouteCodes = []; renderAll(); if (routeMap) renderRouteMap(); }
+  function autoPickNearest(n) {
+    const statusMap = computeSiteStatusMap(), cyc = document.getElementById('cycleView').value, dist = document.getElementById('mapDistrictFilter').value;
+    const pool = getTeamSites().filter(s=>s.lat!=null&&s.lng!=null&&(dist==='ALL'||s.district===dist)&&(statusMap[s.siteCode]?.[cyc]?.status||'Pending')==='Pending');
+    if (!pool.length) return showToast('No pending GPS sites in filter.');
+    const chosen=[pool[0]], rem=pool.slice(1);
+    while (chosen.length<Math.min(n,pool.length)&&rem.length) {
+      const last=chosen[chosen.length-1]; let bi=0, bd=Infinity;
+      rem.forEach((c,i)=>{ const d=haversineKm(last.lat,last.lng,c.lat,c.lng); if(d<bd){bd=d;bi=i;} });
+      chosen.push(rem.splice(bi,1)[0]);
+    }
+    selectedRouteCodes = chosen.map(s=>s.siteCode); renderRouteMap(); showToast(`Picked ${selectedRouteCodes.length} nearest stops`);
+  }
+  function optimizeRouteOrder() {
+    if (selectedRouteCodes.length<3) return showToast('Select at least 3 stops.');
+    const objs = selectedRouteCodes.map(c=>sites.find(s=>s.siteCode===c)).filter(Boolean);
+    const ord=[objs[0]], rem=objs.slice(1);
+    while (rem.length) {
+      const last=ord[ord.length-1]; let bi=0, bd=Infinity;
+      rem.forEach((c,i)=>{ const d=haversineKm(last.lat,last.lng,c.lat,c.lng); if(d<bd){bd=d;bi=i;} });
+      ord.push(rem.splice(bi,1)[0]);
+    }
+    selectedRouteCodes = ord.map(s=>s.siteCode); renderRouteMap(); showToast('Route optimized!');
+  }
+  function renderRouteSidebar() {
+    document.getElementById('stopCount').textContent = selectedRouteCodes.length;
+    const objs = selectedRouteCodes.map(c=>sites.find(s=>s.siteCode===c)).filter(Boolean);
+    let km = 0; for (let i=1;i<objs.length;i++) km += haversineKm(objs[i-1].lat,objs[i-1].lng,objs[i].lat,objs[i].lng);
+    document.getElementById('routeDist').textContent = `${km.toFixed(1)} km`;
+    const list = document.getElementById('stopList');
+    if (!objs.length) { list.innerHTML = `<div class="empty-state" style="padding:20px 10px;">Click pins on the map or use Auto-Pick.</div>`; return; }
+    list.innerHTML = objs.map((s,i)=>`<div class="stop-item"><div style="display:flex;align-items:center;gap:8px;min-width:0;"><span class="stop-num">${i+1}</span><div style="min-width:0;"><div><strong>${s.siteCode}</strong> <span style="color:var(--muted)">(${s.category})</span></div><div style="color:var(--muted);font-size:0.72rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${s.zoneName||s.district}</div></div></div><button class="btn-sm" onclick="toggleRouteStop('${s.siteCode}')">&times;</button></div>`).join('');
+  }
+  function openGoogleMapsRoute() {
+    const objs = selectedRouteCodes.map(c=>sites.find(s=>s.siteCode===c)).filter(s=>s&&s.lat!=null&&s.lng!=null);
+    if (!objs.length) return showToast('Add at least 1 stop.');
+    let url = `https://www.google.com/maps/dir/?api=1&origin=${objs[0].lat},${objs[0].lng}&destination=${objs[objs.length-1].lat},${objs[objs.length-1].lng}&travelmode=driving`;
+    const wp = objs.slice(1,-1).map(s=>`${s.lat},${s.lng}`).join('|');
+    if (wp) url += `&waypoints=${encodeURIComponent(wp)}`;
+    window.open(url,'_blank');
+  }
+  function openGpsModal(siteCode) {
+    const s = sites.find(x => x.siteCode === siteCode);
+    if (!s) return;
+    document.getElementById('gpsSiteCode').value = s.siteCode;
+    document.getElementById('gpsSiteInfo').textContent = `${s.siteCode} (${s.category}) — ${s.zoneName || '-'} [${s.district || '-'}]`;
+    document.getElementById('gpsCoordInput').value = (s.lat != null && s.lng != null) ? `${s.lat}, ${s.lng}` : '';
+    document.getElementById('gpsModal').classList.add('open');
+  }
+  function closeGpsModal() {
+    document.getElementById('gpsModal').classList.remove('open');
+  }
+  function clearGpsInput() {
+    document.getElementById('gpsCoordInput').value = '';
+  }
+  function useDeviceGPS() {
+    if (!navigator.geolocation) return alert('Geolocation is not supported by this browser.');
+    if (location.protocol === 'file:') {
+      alert('Phone browsers often block GPS on local file:// pages. If it fails, enable Location Permission for your browser in Phone Settings, or host the HTML over HTTPS, or paste lat, lng from Google Maps.');
+    }
+    showToast('Getting current GPS location...');
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        document.getElementById('gpsCoordInput').value = `${lat}, ${lng}`;
+        showToast('GPS captured!');
+      },
+      err => {
+        const msg = err.code === 1
+          ? 'Location permission was denied. Check: 1) Browser site permissions for this file/page, 2) Phone Settings > Apps > Browser > Permissions > Location, 3) If opened from file://, use HTTPS hosting or paste coordinates from Google Maps.'
+          : 'Could not get GPS: ' + err.message;
+        alert(msg);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+  function saveGpsCoord() {
+    const code = document.getElementById('gpsSiteCode').value;
+    const raw = document.getElementById('gpsCoordInput').value.trim();
+    const s = sites.find(x => x.siteCode === code);
+    if (!s) return;
+    if (!raw) {
+      delete gpsOverrides[code];
+      s.lat = null; s.lng = null; s.coordStatus = 'BLANK';
+      saveState(); closeGpsModal(); renderAll();
+      return showToast(`Cleared coordinate for ${code}`);
+    }
+    const c = splitCoord(raw);
+    if (c.lat == null || c.lng == null) {
+      return alert('Invalid or zero coordinate. Use: lat, lng (example: 1.492995, 103.774250)');
+    }
+    s.lat = c.lat;
+    s.lng = c.lng;
+    s.coordStatus = 'OK';
+    gpsOverrides[code] = { lat: c.lat, lng: c.lng };
+    saveState(); closeGpsModal(); renderAll();
+    showToast(`Updated GPS for ${code}`);
+  }
+  function openLogModal(siteCode='', logObj=null) {
+    document.getElementById('editLogId').value = logObj?logObj.id:'';
+    document.getElementById('modalTitle').textContent = logObj?'Edit Job Log':'Log Daily Field Job';
+    document.getElementById('logSiteCode').value = logObj?logObj.siteCode:siteCode;
+    document.getElementById('logDate').value = logObj?logObj.date:new Date().toISOString().split('T')[0];
+    document.getElementById('logJobType').value = logObj?logObj.jobType:'PM';
+    document.getElementById('logIssueType').value = logObj?(logObj.issueType||''):'';
+    document.getElementById('logTech').value = logObj?(logObj.tech||''):'';
+    document.getElementById('logRemarks').value = logObj?(logObj.remarks||''):'';
+    document.getElementById('logModal').classList.add('open');
+  }
+  function closeLogModal() { document.getElementById('logModal').classList.remove('open'); }
+  function saveJobLog() {
+    const siteCode = document.getElementById('logSiteCode').value.trim().toUpperCase(), date = document.getElementById('logDate').value;
+    const jobType = document.getElementById('logJobType').value, issueType = document.getElementById('logIssueType').value, tech = document.getElementById('logTech').value.trim(), remarks = document.getElementById('logRemarks').value.trim();
+    const editId = document.getElementById('editLogId').value;
+    if (!siteCode||!date) return alert('Site Code and Visit Date are required.');
+    const site = sites.find(s=>s.siteCode.toUpperCase()===siteCode);
+    const entry = { id:editId||('L'+Date.now()), siteCode:site?site.siteCode:siteCode, team:site?site.team:(selectedTeam!=='ALL'?selectedTeam:''), date, cycle:getCycleFromDate(date), jobType, issueType, tech, remarks };
+    if (editId) { const i=logs.findIndex(l=>l.id===editId); if(i!==-1) logs[i]=entry; } else logs.push(entry);
+    saveState(); closeLogModal(); renderAll(); showToast(`Saved ${jobType} log for ${entry.siteCode}`);
+  }
+  function editLog(id) { const l=logs.find(x=>x.id===id); if(l) openLogModal('',l); }
+  function deleteLog(id) { if(!confirm('Delete this log?')) return; logs=logs.filter(x=>x.id!==id); saveState(); renderAll(); showToast('Log deleted.'); }
+  function renderLogs() {
+    const mf=document.getElementById('logMonthFilter').value, df=document.getElementById('logDateFilter').value, jf=document.getElementById('logJobFilter').value;
+    const list = logs.filter(l=>(selectedTeam==='ALL'||l.team===selectedTeam)&&(!mf||(l.date||'').startsWith(mf))&&(!df||l.date===df)&&(jf==='ALL'||l.jobType===jf)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    const tbody = document.getElementById('logsTbody');
+    if (!list.length) { tbody.innerHTML=`<tr><td colspan="9" class="empty-state">No daily job logs recorded yet.</td></tr>`; return; }
+    tbody.innerHTML = list.map(l=>`<tr><td>${l.date}</td><td>${l.cycle}</td><td>${l.team||'-'}</td><td><strong>${l.siteCode}</strong></td><td>${statusBadge(l.jobType==='Unresolved'?'Unresolved':`Done (${l.jobType})`)}</td><td>${l.issueType||'-'}</td><td>${l.tech||'-'}</td><td>${l.remarks||'-'}</td><td><button class="btn-sm" onclick="editLog('${l.id}')">Edit</button> <button class="btn-sm btn-danger" onclick="deleteLog('${l.id}')">Del</button></td></tr>`).join('');
+  }
+  function renderUnresolved(statusMap) {
+    const cyc=document.getElementById('cycleView').value;
+    const issueF = document.getElementById('unresIssueFilter') ? document.getElementById('unresIssueFilter').value : 'ALL';
+    const list=getTeamSites().filter(s=>{
+      const m = statusMap[s.siteCode]?.[cyc];
+      if ((m?.status||'') !== 'Unresolved') return false;
+      if (issueF !== 'ALL' && (m?.issueType||'') !== issueF) return false;
+      return true;
+    });
+    const tbody=document.getElementById('unresolvedTbody');
+    if (!list.length) { tbody.innerHTML=`<tr><td colspan="9" class="empty-state">No unresolved sites in ${cyc}.</td></tr>`; return; }
+    tbody.innerHTML = list.map(s=>`<tr><td><strong>${s.siteCode}</strong></td><td>${catBadge(s.category)}</td><td>${s.zoneName||'-'}</td><td>${s.district||'-'}</td><td>${s.team||'-'}</td><td>${cyc}</td><td>${statusMap[s.siteCode][cyc].issueType||'-'}</td><td>${statusMap[s.siteCode][cyc].remarks||'-'}</td><td><button class="btn-sm btn-success" onclick="openLogModal('${s.siteCode}')">+ Resolve</button></td></tr>`).join('');
+  }
+  function renderSummary(statusMap) {
+    const teamSet=new Set(sites.map(s=>s.team).filter(Boolean));
+    const ordered=[...ALL_TEAMS_ORDER.filter(t=>teamSet.has(t)),...[...teamSet].filter(t=>!ALL_TEAMS_ORDER.includes(t)).sort()];
+
+    const buildCycleRows = (cyc) => ordered.map(t => {
+      const ts = sites.filter(s => s.team === t);
+      const cats = ['CP', 'HP', 'DP'];
+      const stats = {};
+      let totAll = 0, totDone = 0, totUnres = 0;
+
+      cats.forEach(c => {
+        const cs = ts.filter(s => s.category === c);
+        let done = 0, pending = 0, unres = 0;
+        cs.forEach(s => {
+          const st = statusMap[s.siteCode]?.[cyc]?.status || 'Pending';
+          if (st.startsWith('Done')) done++;
+          else { pending++; if (st === 'Unresolved') unres++; }
+        });
+        stats[c] = { total: cs.length, done, pending, unres };
+        totAll += cs.length;
+        totDone += done;
+        totUnres += unres;
+      });
+
+      const fmtCat = (c) => {
+        const x = stats[c];
+        if (!x.total) return `<span style="color:var(--muted)">-</span>`;
+        const pct = (x.done / x.total * 100).toFixed(1);
+        return `<span style="color:var(--success);font-weight:700">${x.done}</span> / ${x.total} <span style="color:var(--muted)">(${pct}%)</span>`;
+      };
+      const fmtPend = (c) => stats[c].total ? stats[c].pending : `<span style="color:var(--muted)">-</span>`;
+      const totPct = totAll ? (totDone / totAll * 100).toFixed(1) : '0.0';
+
+      return `<tr>
+        <td><strong>${t}</strong></td>
+        <td>${fmtCat('CP')}</td>
+        <td>${fmtPend('CP')}</td>
+        <td>${fmtCat('HP')}</td>
+        <td>${fmtPend('HP')}</td>
+        <td>${fmtCat('DP')}</td>
+        <td>${fmtPend('DP')}</td>
+        <td style="color:var(--success);font-weight:700">${totDone} / ${totAll} (${totPct}%)</td>
+        <td style="color:var(--danger);font-weight:700">${totUnres}</td>
+      </tr>`;
+    }).join('');
+
+    document.getElementById('summaryC1Tbody').innerHTML = buildCycleRows('C1');
+    document.getElementById('summaryC2Tbody').innerHTML = buildCycleRows('C2');
+  }
+  function exportTeamExcel() {
+    const statusMap=computeSiteStatusMap();
+    const siteRows=getTeamSites().map(s=>{const sm=statusMap[s.siteCode];return{'Site Code':s.siteCode,'Category':s.category,'Zone Name':s.zoneName,'DISTRICT':s.district,'TEAM':s.team,'COORDINATE':(s.lat!=null&&s.lng!=null)?`${s.lat}, ${s.lng}`:'','Cycle 1 Status':sm.C1.status,'Cycle 1 Date':sm.C1.date,'Cycle 2 Status':sm.C2.status,'Cycle 2 Date':sm.C2.date,'Latest Remarks':sm.latestRemarks};});
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(siteRows),'Site Status');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(logs.filter(l=>selectedTeam==='ALL'||l.team===selectedTeam)),'Daily Job Log');
+    XLSX.writeFile(wb,`Johor_PM_Tracker_${selectedTeam}_${new Date().toISOString().slice(0,10)}.xlsx`);
+    showToast('Exported Excel workbook!');
+  }
+  function exportJSON() {
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({sites,logs,gpsOverrides},null,2)],{type:'application/json'}));
+    a.download=`johor_pm_backup_${selectedTeam}_${new Date().toISOString().slice(0,10)}.json`; a.click();
+    showToast('JSON backup downloaded!');
+  }
+  document.getElementById('jsonImport').addEventListener('change',function(e){
+    const file=e.target.files[0]; if(!file) return;
+    const reader=new FileReader();
+    reader.onload=function(evt){
+      try{
+        const data=JSON.parse(evt.target.result);
+        if(Array.isArray(data.logs)){
+          const ids=new Set(logs.map(l=>l.id)); let added=0;
+          data.logs.forEach(l=>{if(!ids.has(l.id)){logs.push(l);added++;}});
+          if(data.gpsOverrides && typeof data.gpsOverrides === 'object'){
+            Object.assign(gpsOverrides, data.gpsOverrides);
+          }
+          if(Array.isArray(data.sites)&&data.sites.length>sites.length)sites=data.sites;
+          applyGpsOverrides();
+          saveState(); try {
+    const cached = localStorage.getItem(KEY_SITES);
+    if (cached && cached.length > 500000) localStorage.removeItem(KEY_SITES);
+  } catch (_) {}
+  populateFilters(); renderAll(); showToast(`Merged ${added} new log(s)!`);
+        }
+      }catch(err){alert('Invalid JSON file.');}
+      e.target.value='';
+    };
+    reader.readAsText(file);
+  });
+  function renderAll(){
+    const statusMap=computeSiteStatusMap();
+    renderKPIs(statusMap); renderSitesTable(statusMap); renderLogs(); renderUnresolved(statusMap); renderSummary(statusMap);
+    if(routeMap)renderRouteMap();
+  }
+  try {
+    const cached = localStorage.getItem(KEY_SITES);
+    if (cached && cached.length > 500000) localStorage.removeItem(KEY_SITES);
+  } catch (_) {}
+  applyGpsOverrides();
+  populateFilters(); renderAll();
+</script>
+</body>
+</html>
