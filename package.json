@@ -1,0 +1,6 @@
+{
+  "name": "johor-opm-capacitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor wrapper for Johor DMA & OPM PM Tracker"
+}
