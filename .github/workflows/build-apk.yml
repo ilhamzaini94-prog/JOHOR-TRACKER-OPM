@@ -31,10 +31,10 @@ jobs:
         run: npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
 
       - name: Add Android platform
-        run: npx cap add android
+        run: rm -rf android && npx cap add android
 
       - name: Sync web assets
-        run: npx cap sync android
+        run: npx cap sync android && npx cap copy android
 
       - name: Merge location permissions into AndroidManifest
         run: |
@@ -61,5 +61,5 @@ jobs:
         if: inputs.build_type == 'debug'
         uses: actions/upload-artifact@v4
         with:
-          name: Johor-OPM-debug-apk
+          name: Johor-OPM-debug-apk-${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
