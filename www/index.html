@@ -141,6 +141,7 @@
     .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
+    .tab-panel:not(.active) { display: none !important; }
     .filters {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -295,10 +296,12 @@
       .container { padding: 12px 12px 124px; }
       .table-wrap { display: none; }
       .mobile-cards { display: flex; }
-      #routeMap { height: 320px; }
+      #routeMap { height: 48vh; min-height: 280px; }
       .route-sidebar { max-height: none; }
+      .fab-log { bottom: 84px; right: 16px; }
     }
   </style>
+  <link rel="manifest" href="manifest.json" />
 </head>
 <body>
 <header>
@@ -326,7 +329,14 @@
   <div class="team-bar">
     <div class="team-pills" id="teamPills"></div>
     <select class="team-select-mobile" id="teamSelectMobile" onchange="setTeam(this.value)"></select>
-    <div style="display:flex; gap:8px; align-items:center;">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+      <label style="font-size:0.75rem; color:var(--muted);">Year:</label>
+      <select id="yearView" onchange="renderAll()">
+        <option value="2025">2025</option>
+        <option value="2026" selected>2026</option>
+        <option value="2027">2027</option>
+        <option value="2028">2028</option>
+      </select>
       <label style="font-size:0.75rem; color:var(--muted);">Active Cycle:</label>
       <select id="cycleView" onchange="renderAll()">
         <option value="C1">Cycle 1 (Jan–Jun)</option>
@@ -392,7 +402,6 @@
         </div>
       </div>
     </div>
-  </div>
     <div class="mobile-cards" id="sitesMobileCards"></div>
     <div class="mobile-cards" style="margin-top:10px;">
       <div class="pagination" style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);">
@@ -504,7 +513,7 @@
     <div style="display:flex; flex-direction:column; gap:16px;">
       <div class="table-wrap">
         <div style="padding:10px 14px; background:#162032; border-bottom:1px solid var(--border); font-weight:700; font-size:0.88rem; color:#34d399;">
-          Cycle 1 (Jan–Jun) Progress by Team &amp; Category (CP / HP / DP)
+          <span id="sumC1Title">2026 Cycle 1 (Jan–Jun)</span> Progress by Team &amp; Category (CP / HP / DP)
         </div>
         <table>
           <thead>
@@ -526,7 +535,7 @@
 
       <div class="table-wrap">
         <div style="padding:10px 14px; background:#162032; border-bottom:1px solid var(--border); font-weight:700; font-size:0.88rem; color:#60a5fa;">
-          Cycle 2 (Jul–Dec) Progress by Team &amp; Category (CP / HP / DP)
+          <span id="sumC2Title">2026 Cycle 2 (Jul–Dec)</span> Progress by Team &amp; Category (CP / HP / DP)
         </div>
         <table>
           <thead>
@@ -689,14 +698,39 @@
       try { localStorage.removeItem(KEY_SITES); } catch (_) {}
     }
   }
+  function getYearFromDate(dateStr) {
+    if (!dateStr || typeof dateStr !== 'string') return String(new Date().getFullYear());
+    const y = dateStr.split('-')[0];
+    return /^\d{4}$/.test(y) ? y : String(new Date().getFullYear());
+  }
+  function getSelectedYear() {
+    const el = document.getElementById('yearView');
+    return el ? el.value : String(new Date().getFullYear());
+  }
+  function populateYearOptions() {
+    const el = document.getElementById('yearView');
+    if (!el) return;
+    const prev = el.value || String(new Date().getFullYear());
+    const yrSet = new Set(['2025', '2026', '2027', '2028', String(new Date().getFullYear())]);
+    logs.forEach(l => {
+      if (l.year) yrSet.add(String(l.year));
+      else if (l.date) yrSet.add(getYearFromDate(l.date));
+    });
+    const sorted = [...yrSet].sort();
+    el.innerHTML = sorted.map(y => `<option value="${y}">${y}</option>`).join('');
+    el.value = yrSet.has(prev) ? prev : String(new Date().getFullYear());
+  }
   function getCycleFromDate(dateStr) {
     if (!dateStr) return 'C1';
     return parseInt(dateStr.split('-')[1], 10) <= 6 ? 'C1' : 'C2';
   }
-  function computeSiteStatusMap() {
+  function computeSiteStatusMap(targetYear) {
+    const yr = targetYear || getSelectedYear();
     const map = {};
     sites.forEach(s => map[s.siteCode] = { C1:{status:'Pending',date:'',issueType:'',remarks:''}, C2:{status:'Pending',date:'',issueType:'',remarks:''}, latestRemarks:'' });
-    const sorted = [...logs].sort((a,b) => (a.date||'').localeCompare(b.date||''));
+    const sorted = [...logs]
+      .filter(l => String(l.year || getYearFromDate(l.date)) === String(yr))
+      .sort((a,b) => (a.date||'').localeCompare(b.date||''));
     sorted.forEach(log => {
       const entry = map[log.siteCode]; if (!entry) return;
       const cyc = log.cycle || getCycleFromDate(log.date);
@@ -794,8 +828,8 @@
     const pct = tSites.length ? ((done / tSites.length) * 100).toFixed(1) : '0.0';
     document.getElementById('kpiGrid').innerHTML = `
       <div class="kpi-card"><div class="kpi-label">Total Sites (${selectedTeam})</div><div class="kpi-value">${tSites.length.toLocaleString()}</div><div class="kpi-sub">${withGps.toLocaleString()} with GPS &bull; ${(tSites.length-withGps).toLocaleString()} No GPS</div></div>
-      <div class="kpi-card"><div class="kpi-label">${cyc==='C1'?'Cycle 1':'Cycle 2'} Completed</div><div class="kpi-value" style="color:var(--success)">${done.toLocaleString()}</div><div class="kpi-sub">${pct}% of target</div><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div></div>
-      <div class="kpi-card"><div class="kpi-label">${cyc==='C1'?'Cycle 1':'Cycle 2'} Pending</div><div class="kpi-value" style="color:var(--primary)">${pending.toLocaleString()}</div><div class="kpi-sub">Remaining to attend</div></div>
+      <div class="kpi-card"><div class="kpi-label">${getSelectedYear()} ${cyc==='C1'?'Cycle 1':'Cycle 2'} Completed</div><div class="kpi-value" style="color:var(--success)">${done.toLocaleString()}</div><div class="kpi-sub">${pct}% of target</div><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div></div>
+      <div class="kpi-card"><div class="kpi-label">${getSelectedYear()} ${cyc==='C1'?'Cycle 1':'Cycle 2'} Pending</div><div class="kpi-value" style="color:var(--primary)">${pending.toLocaleString()}</div><div class="kpi-sub">Remaining to attend</div></div>
       <div class="kpi-card"><div class="kpi-label">Unresolved Issues</div><div class="kpi-value" style="color:var(--danger)">${unres.toLocaleString()}</div><div class="kpi-sub">Needs escalation / revisit</div></div>
     `;
     const missingGpsCount = tSites.length - withGps;
@@ -916,9 +950,13 @@
     resetPageAndRender();
   }
   function switchTab(tab) {
-    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); document.querySelectorAll('#mobileNav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+    document.querySelectorAll('#mobileNav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
     document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id===`tab-${tab}`));
-    if (tab==='planner') setTimeout(()=>{ initMap(); renderRouteMap(); routeMap.invalidateSize(); }, 80);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    window.scrollTo(0, 0);
+    if (tab==='planner') setTimeout(()=>{ initMap(); renderRouteMap(); if(routeMap) routeMap.invalidateSize(); }, 120);
   }
   let tileErrorCount = 0;
   let canvasFallbackActive = false;
@@ -1250,15 +1288,16 @@
     const editId = document.getElementById('editLogId').value;
     if (!siteCode||!date) return alert('Site Code and Visit Date are required.');
     const site = sites.find(s=>s.siteCode.toUpperCase()===siteCode);
-    const entry = { id:editId||('L'+Date.now()), siteCode:site?site.siteCode:siteCode, team:site?site.team:(selectedTeam!=='ALL'?selectedTeam:''), date, cycle:getCycleFromDate(date), jobType, issueType, tech, remarks };
+    const entry = { id:editId||('L'+Date.now()), siteCode:site?site.siteCode:siteCode, team:site?site.team:(selectedTeam!=='ALL'?selectedTeam:''), date, year:getYearFromDate(date), cycle:getCycleFromDate(date), jobType, issueType, tech, remarks };
     if (editId) { const i=logs.findIndex(l=>l.id===editId); if(i!==-1) logs[i]=entry; } else logs.push(entry);
-    saveState(); closeLogModal(); renderAll(); showToast(`Saved ${jobType} log for ${entry.siteCode}`);
+    saveState(); populateYearOptions(); closeLogModal(); renderAll(); showToast(`Saved ${jobType} log for ${entry.siteCode}`);
   }
   function editLog(id) { const l=logs.find(x=>x.id===id); if(l) openLogModal('',l); }
   function deleteLog(id) { if(!confirm('Delete this log?')) return; logs=logs.filter(x=>x.id!==id); saveState(); renderAll(); showToast('Log deleted.'); }
   function renderLogs() {
     const mf=document.getElementById('logMonthFilter').value, df=document.getElementById('logDateFilter').value, jf=document.getElementById('logJobFilter').value;
-    const list = logs.filter(l=>(selectedTeam==='ALL'||l.team===selectedTeam)&&(!mf||(l.date||'').startsWith(mf))&&(!df||l.date===df)&&(jf==='ALL'||l.jobType===jf)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    const yr = getSelectedYear();
+    const list = logs.filter(l=>String(l.year||getYearFromDate(l.date))===String(yr)&&(selectedTeam==='ALL'||l.team===selectedTeam)&&(!mf||(l.date||'').startsWith(mf))&&(!df||l.date===df)&&(jf==='ALL'||l.jobType===jf)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
     const tbody = document.getElementById('logsTbody');
     if (!list.length) { tbody.innerHTML=`<tr><td colspan="9" class="empty-state">No daily job logs recorded yet.</td></tr>`; return; }
     tbody.innerHTML = list.map(l=>`<tr><td>${l.date}</td><td>${l.cycle}</td><td>${l.team||'-'}</td><td><strong>${l.siteCode}</strong></td><td>${statusBadge(l.jobType==='Unresolved'?'Unresolved':`Done (${l.jobType})`)}</td><td>${l.issueType||'-'}</td><td>${l.tech||'-'}</td><td>${l.remarks||'-'}</td><td><button class="btn-sm" onclick="editLog('${l.id}')">Edit</button> <button class="btn-sm btn-danger" onclick="deleteLog('${l.id}')">Del</button></td></tr>`).join('');
@@ -1322,17 +1361,22 @@
       </tr>`;
     }).join('');
 
+    const yr = getSelectedYear();
+    const t1 = document.getElementById('sumC1Title'); if (t1) t1.textContent = `${yr} Cycle 1 (Jan–Jun)`;
+    const t2 = document.getElementById('sumC2Title'); if (t2) t2.textContent = `${yr} Cycle 2 (Jul–Dec)`;
     document.getElementById('summaryC1Tbody').innerHTML = buildCycleRows('C1');
     document.getElementById('summaryC2Tbody').innerHTML = buildCycleRows('C2');
   }
   function exportTeamExcel() {
-    const statusMap=computeSiteStatusMap();
-    const siteRows=getTeamSites().map(s=>{const sm=statusMap[s.siteCode];return{'Site Code':s.siteCode,'Category':s.category,'Zone Name':s.zoneName,'DISTRICT':s.district,'TEAM':s.team,'COORDINATE':(s.lat!=null&&s.lng!=null)?`${s.lat}, ${s.lng}`:'','Cycle 1 Status':sm.C1.status,'Cycle 1 Date':sm.C1.date,'Cycle 2 Status':sm.C2.status,'Cycle 2 Date':sm.C2.date,'Latest Remarks':sm.latestRemarks};});
+    const yr=getSelectedYear();
+    const statusMap=computeSiteStatusMap(yr);
+    const siteRows=getTeamSites().map(s=>{const sm=statusMap[s.siteCode];return{'Year':yr,'Site Code':s.siteCode,'Category':s.category,'Zone Name':s.zoneName,'DISTRICT':s.district,'TEAM':s.team,'COORDINATE':(s.lat!=null&&s.lng!=null)?`${s.lat}, ${s.lng}`:'','Cycle 1 Status':sm.C1.status,'Cycle 1 Date':sm.C1.date,'Cycle 2 Status':sm.C2.status,'Cycle 2 Date':sm.C2.date,'Latest Remarks':sm.latestRemarks};});
+    const yrLogs=logs.filter(l=>String(l.year||getYearFromDate(l.date))===String(yr)&&(selectedTeam==='ALL'||l.team===selectedTeam));
     const wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(siteRows),'Site Status');
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(logs.filter(l=>selectedTeam==='ALL'||l.team===selectedTeam)),'Daily Job Log');
-    XLSX.writeFile(wb,`Johor_PM_Tracker_${selectedTeam}_${new Date().toISOString().slice(0,10)}.xlsx`);
-    showToast('Exported Excel workbook!');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(siteRows),`Site Status ${yr}`);
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(yrLogs),`Daily Log ${yr}`);
+    XLSX.writeFile(wb,`Johor_PM_Tracker_${yr}_${selectedTeam}_${new Date().toISOString().slice(0,10)}.xlsx`);
+    showToast(`Exported ${yr} Excel workbook!`);
   }
   function exportJSON() {
     const a=document.createElement('a');
@@ -1375,7 +1419,7 @@
     if (cached && cached.length > 500000) localStorage.removeItem(KEY_SITES);
   } catch (_) {}
   applyGpsOverrides();
-  populateFilters(); renderAll();
+  populateYearOptions(); populateFilters(); renderAll();
 </script>
 </body>
 </html>
